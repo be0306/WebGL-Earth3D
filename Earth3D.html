@@ -1,0 +1,100 @@
+﻿<!DOCTYPE html>
+
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title></title>
+    <script id="vertex-shader" type="x-shader/x-vertex">
+        attribute vec4 vPosition;
+        attribute vec4 vNormal;
+        attribute vec2 vTexCoord;
+
+        varying vec3 L;
+        varying vec2 fTexCoord;
+
+        uniform mat4 modelViewMatrix;
+        uniform mat4 projectionMatrix;
+        uniform vec4 lightPosition;
+
+        void main(){
+            gl_Position = projectionMatrix * modelViewMatrix * vPosition;
+            fTexCoord = vTexCoord;
+            vec3 N = normalize(
+            (modelViewMatrix * vNormal).xyz
+            );
+
+            float longitude = vTexCoord.x * 2.0 * 3.14159265 - 3.14159265;
+
+        vec3 objTangent = vec3(
+            -cos(longitude),
+            -sin(longitude),
+            0.0
+        );
+
+        vec3 T = normalize(
+            (modelViewMatrix * vec4(objTangent, 0.0)).xyz
+        );
+
+        vec3 B = cross(N, T);
+
+        vec3 light = normalize(lightPosition.xyz);
+
+        L.x = dot(T, light);
+        L.y = dot(B, light);
+        L.z = dot(N, light);
+
+        L = normalize(L);
+        }
+
+    </script>
+    <script id="fragment-shader" type="x-shader/x-fragment">
+
+        precision mediump float;
+
+        varying vec3 L;
+        varying vec2 fTexCoord;
+
+        uniform sampler2D texMap0;
+        uniform sampler2D texMap1;
+
+        uniform vec4 ambientProduct;
+        uniform vec4 diffuseProduct;
+
+        void main(){
+            vec2 coord = vec2(
+            (fract(fTexCoord.x) * 360.0 + 0.5) / 361.0,
+            (clamp(fTexCoord.y, 0.0, 1.0) * 180.0 + 0.5) / 181.0
+            );
+
+            vec4 N = texture2D(texMap0, coord);
+
+            vec3 NN = normalize(2.0 * N.xyz - 1.0);
+            vec3 LL = normalize(L);
+
+            float Kd = max(dot(NN, LL), 0.0);
+
+            vec4 ambient = ambientProduct;
+            vec4 diffuse = Kd * diffuseProduct;
+
+            vec4 fColor = ambient + diffuse;
+
+            gl_FragColor = fColor * texture2D(texMap1, vec2(fract(fTexCoord.x), fTexCoord.y));
+
+            gl_FragColor.a = 1.0;
+        }
+
+    </script>
+
+    <script type="text/javascript" src="util/initShaders.js"></script>
+    <script type="text/javascript" src="util/MV.js"></script>
+    <script type="text/javascript" src="util/webGLutil.js"></script>
+    <script type="text/javascript" src="elevation.js"></script>
+    <script type="text/javascript" src="Earth3D.js"></script>
+
+</head>
+<body>
+    <canvas id="gl-canvas" width="600" height="600"></canvas>
+
+    <img id="texImage" src="earth.jpeg" hidden>
+</body>
+ </html>
